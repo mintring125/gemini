@@ -1,0 +1,499 @@
+444<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 스마트 QR 생성기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QRCode.js Library CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <!-- Noto Sans KR Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        /* Glass Effect Panel */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        /* QR Code Canvas Styling */
+        #qr-canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            margin: 0 auto;
+        }
+        /* AI Gradient Text (for branding) */
+        .ai-gradient-text {
+            background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* AI Button Gradient */
+        .ai-btn {
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .ai-btn:hover {
+            background: linear-gradient(90deg, #00f2fe 0%, #4facfe 100%);
+        }
+        /* Simple Loader */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3498db;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="glass-panel w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transition-all duration-300">
+        <!-- Header Section -->
+        <div class="bg-indigo-600 p-6 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+            <h1 class="text-2xl font-bold text-white mb-1 relative z-10">AI 스마트 QR 생성기</h1>
+            <p class="text-indigo-100 text-sm relative z-10">Gemini가 도와주는 똑똑한 QR 만들기</p>
+        </div>
+
+        <!-- Main Content Panel -->
+        <div class="p-6 space-y-6">
+
+            <!-- QR Content Input -->
+            <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                    <label for="urlInput" class="block text-sm font-medium text-gray-700">QR 내용 (결과)</label>
+                    <span id="charCount" class="text-xs text-gray-400">0자</span>
+                </div>
+                <div class="relative">
+                    <input type="text" id="urlInput" class="w-full pl-4 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" placeholder="https://example.com 또는 텍스트 입력" oninput="updateCharCount(this)">
+                    <div class="absolute right-3 top-3 text-gray-400">
+                        <i class="fas fa-link"></i>
+                    </div>
+                </div>
+                <p class="text-xs text-red-500 hidden" id="lengthWarning">⚠️ 내용이 너무 깁니다. QR 코드 스캔이 어려울 수 있습니다.</p>
+            </div>
+
+            <!-- AI & Smart Tool Section -->
+            <div class="bg-blue-50 rounded-xl p-4 border border-blue-100">
+                <div class="flex items-center justify-between mb-3 cursor-pointer" onclick="toggleAIPanel()">
+                    <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                        <span class="text-xl">🛠️</span> 스마트 도구
+                    </h3>
+                    <i id="aiToggleIcon" class="fas fa-chevron-down text-gray-500 transition-transform"></i>
+                </div>
+
+                <div id="aiPanel" class="hidden space-y-4">
+                    <!-- Tab Navigation -->
+                    <div class="flex p-1 bg-white rounded-lg border border-gray-200 shadow-inner">
+                        <button onclick="switchTab('message')" id="tab-message" class="flex-1 py-1.5 text-sm font-medium rounded-md bg-blue-100 text-blue-700 transition-all">✨ AI 메시지</button>
+                        <button onclick="switchTab('wifi')" id="tab-wifi" class="flex-1 py-1.5 text-sm font-medium rounded-md text-gray-500 hover:bg-gray-50 transition-all">📶 WiFi 설정</button>
+                    </div>
+
+                    <!-- AI Message Generator -->
+                    <div id="aiMessageSection" class="space-y-2">
+                        <p class="text-xs text-gray-500">주제나 받는 사람을 입력하세요 (예: 연인에게 보낼 사과 편지)</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="aiInput" class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none" placeholder="예: 친구 생일 축하해줘" onkeypress="handleAiEnter(event)">
+                            <button onclick="runAI()" id="aiBtn" class="ai-btn text-white px-4 py-2 rounded-lg font-medium text-sm shadow-md hover:shadow-lg transition-all flex items-center gap-2 whitespace-nowrap">
+                                <span id="aiBtnText">생성</span>
+                                <div id="aiLoader" class="loader hidden"></div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- WiFi Form Section -->
+                    <div id="wifiFormSection" class="hidden space-y-3 bg-white p-3 rounded-lg border border-gray-200">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">네트워크 이름 (SSID)</label>
+                            <input type="text" id="wifiSSID" placeholder="예: MyHome_5G" class="w-full px-3 py-2 text-sm border border-gray-300 rounded bg-gray-50 focus:bg-white focus:ring-1 focus:ring-blue-400 outline-none transition-colors">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1">비밀번호</label>
+                                <input type="text" id="wifiPW" placeholder="비밀번호 입력" class="w-full px-3 py-2 text-sm border border-gray-300 rounded bg-gray-50 focus:bg-white focus:ring-1 focus:ring-blue-400 outline-none transition-colors">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 mb-1">보안 방식</label>
+                                <select id="wifiType" class="w-full px-2 py-2 text-sm border border-gray-300 rounded bg-gray-50 focus:bg-white outline-none">
+                                    <option value="WPA">WPA/WPA2</option>
+                                    <option value="WEP">WEP</option>
+                                    <option value="nopass">없음(공개)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="applyWifi()" class="w-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold py-2 rounded transition-colors shadow-sm">
+                            <i class="fas fa-check mr-1"></i> QR에 적용하기
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Color Options -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">QR 색상</label>
+                    <div class="flex items-center gap-2 border border-gray-300 rounded-lg p-1 bg-white shadow-sm">
+                        <input type="color" id="colorDark" value="#000000" class="w-8 h-8 rounded cursor-pointer border-none bg-transparent">
+                        <span class="text-xs text-gray-500">전경색</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">배경 색상</label>
+                    <div class="flex items-center gap-2 border border-gray-300 rounded-lg p-1 bg-white shadow-sm">
+                        <input type="color" id="colorLight" value="#ffffff" class="w-8 h-8 rounded cursor-pointer border-none bg-transparent">
+                        <span class="text-xs text-gray-500">배경색</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generate Button -->
+            <button onclick="generateQR()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-200 transform active:scale-95 shadow-lg flex justify-center items-center gap-2">
+                <i class="fas fa-qrcode"></i> QR 코드 생성하기
+            </button>
+
+            <!-- QR Code Output -->
+            <div id="qrContainer" class="hidden flex flex-col items-center justify-center space-y-4 pt-4 border-t border-gray-200">
+                <!-- Canvas Container -->
+                <div class="p-2 bg-white rounded-xl shadow-inner transition-all duration-300 hover:scale-[1.02]">
+                    <canvas id="qr-canvas"></canvas>
+                </div>
+
+                <div class="text-center w-full">
+                    <p class="text-sm text-gray-500 mb-3 break-all px-4" id="qrTextDisplay"></p>
+                    <button onclick="downloadQR()" class="w-full bg-gray-800 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex justify-center items-center gap-2 active:scale-95">
+                        <i class="fas fa-download"></i> 이미지 다운로드
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-lg transition-opacity duration-300 opacity-0 pointer-events-none z-50 text-sm font-medium flex items-center gap-2 whitespace-nowrap">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMsg">메시지 내용</span>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        const apiKey = "";
+        let currentMode = 'message';
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        window.onload = function() {
+            // 초기화
+            document.getElementById('urlInput').value = '';
+            updateCharCount(document.getElementById('urlInput'));
+        };
+
+        // Enter 키 입력 시 QR 생성
+        document.getElementById('urlInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') generateQR();
+        });
+
+        // AI Input Enter 키 처리
+        function handleAiEnter(e) {
+            if (e.key === 'Enter') runAI();
+        }
+
+        // 입력 글자 수 카운트 및 경고 표시
+        function updateCharCount(input) {
+            const len = input.value.length;
+            const counter = document.getElementById('charCount');
+            const warning = document.getElementById('lengthWarning');
+
+            counter.textContent = `${len}자`;
+
+            // 150자 이상부터 경고색, 250자 이상부터 스캔 어려움 경고 표시
+            if (len > 150) {
+                counter.classList.add('text-orange-500');
+                if (len > 250) {
+                    warning.classList.remove('hidden');
+                } else {
+                    warning.classList.add('hidden');
+                }
+            } else {
+                counter.classList.remove('text-orange-500');
+                warning.classList.add('hidden');
+            }
+        }
+
+        // 스마트 도구 패널 토글
+        function toggleAIPanel() {
+            const panel = document.getElementById('aiPanel');
+            const icon = document.getElementById('aiToggleIcon');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                panel.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        // 스마트 도구 탭 전환
+        function switchTab(mode) {
+            currentMode = mode;
+            const msgTab = document.getElementById('tab-message');
+            const wifiTab = document.getElementById('tab-wifi');
+            const messageSection = document.getElementById('aiMessageSection');
+            const wifiSection = document.getElementById('wifiFormSection');
+
+            const defaultClass = "flex-1 py-1.5 text-sm font-medium rounded-md text-gray-500 hover:bg-gray-50 transition-all";
+            const activeClass = "flex-1 py-1.5 text-sm font-medium rounded-md bg-blue-100 text-blue-700 transition-all";
+
+            if (mode === 'message') {
+                msgTab.className = activeClass;
+                wifiTab.className = defaultClass;
+                messageSection.classList.remove('hidden');
+                wifiSection.classList.add('hidden');
+            } else { // 'wifi'
+                wifiTab.className = activeClass;
+                msgTab.className = defaultClass;
+                messageSection.classList.add('hidden');
+                wifiSection.classList.remove('hidden');
+            }
+        }
+
+        // 토스트 메시지 표시
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const msgSpan = document.getElementById('toastMsg');
+            const icon = toast.querySelector('i');
+
+            msgSpan.textContent = message;
+            icon.className = isError ? 'fas fa-exclamation-triangle' : 'fas fa-info-circle';
+
+            // 스타일 업데이트
+            toast.className = `fixed bottom-5 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full shadow-lg transition-opacity duration-300 z-50 text-sm font-medium flex items-center gap-2 ${isError ? 'bg-red-600 text-white' : 'bg-gray-800 text-white'}`;
+            
+            // 토스트 보이기
+            toast.style.opacity = '1';
+
+            // 3초 후 숨기기
+            setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 3000);
+        }
+
+        // WiFi 정보 입력 필드를 QR 내용 형식으로 변환하여 메인 입력창에 적용
+        function applyWifi() {
+            const ssid = document.getElementById('wifiSSID').value.trim();
+            const password = document.getElementById('wifiPW').value.trim();
+            const type = document.getElementById('wifiType').value;
+
+            if (!ssid) {
+                showToast("네트워크 이름(SSID)을 입력해주세요.", true);
+                return;
+            }
+
+            // WIFI:T:<Type>;S:<SSID>;P:<Password>;; 표준 형식
+            let wifiString = `WIFI:S:${ssid};T:${type};`;
+            
+            if (type !== 'nopass') {
+                wifiString += `P:${password};;`;
+            } else {
+                wifiString += `P:;H:true;;`; // H:true is often used for hidden networks, but for "nopass", just ;; is sufficient if P: is empty.
+                wifiString += `;`; // For 'nopass', the format is usually WIFI:S:ssid;T:nopass;;
+            }
+
+
+            const urlInput = document.getElementById('urlInput');
+            urlInput.value = wifiString;
+            updateCharCount(urlInput);
+            showToast("WiFi 정보가 입력되었습니다. 'QR 생성하기'를 눌러주세요.");
+        }
+
+        // AI를 사용하여 메시지 생성 및 입력창에 적용 (with exponential backoff)
+        async function runAI() {
+            const input = document.getElementById('aiInput').value.trim();
+            if (!input) {
+                showToast("요청 내용을 입력해주세요!", true);
+                return;
+            }
+
+            const btnText = document.getElementById('aiBtnText');
+            const loader = document.getElementById('aiLoader');
+            const aiBtn = document.getElementById('aiBtn');
+
+            // 로딩 상태 설정
+            btnText.classList.add('hidden');
+            loader.classList.remove('hidden');
+            aiBtn.disabled = true;
+            aiBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+            let resultText = "";
+            let attempts = 0;
+            const maxAttempts = 5;
+
+            try {
+                const systemPrompt = "당신은 QR 코드에 담길 짧고 감동적이거나 재치 있는 메시지를 작성하는 도우미입니다. QR 코드 데이터 용량 제한이 있으므로, 사용자의 요청에 맞춰 반드시 공백 포함 '60자 이내'의 아주 짧고 간결한 한국어 메시지를 작성하세요. 오직 메시지 텍스트만 출력하세요.";
+
+                const payload = {
+                    contents: [{ parts: [{ text: input }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                while (attempts < maxAttempts) {
+                    attempts++;
+                    try {
+                        const response = await fetch(API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (!response.ok) {
+                            // 429 (Rate Limit) 또는 5xx (Server Error) 발생 시 Exponential Backoff 적용
+                            if (response.status === 429 || response.status >= 500) {
+                                if (attempts < maxAttempts) {
+                                    const delay = Math.pow(2, attempts - 1) * 1000;
+                                    await new Promise(resolve => setTimeout(resolve, delay));
+                                    continue; // 다음 시도
+                                }
+                            }
+                            throw new Error(`API Error: ${response.statusText}`);
+                        }
+
+                        const data = await response.json();
+                        resultText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                        break; // 성공 시 루프 종료
+                    } catch (error) {
+                        if (attempts === maxAttempts) throw error;
+                        // 오류 발생 시 Exponential Backoff 대기
+                        const delay = Math.pow(2, attempts - 1) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+
+                if (resultText) {
+                    // 불필요한 공백 제거
+                    resultText = resultText.trim();
+                    
+                    // 만약 AI가 실수로 60자를 초과했다면 (최대 70자로 제한하여 잘라냄)
+                    if (resultText.length > 70) {
+                        resultText = resultText.substring(0, 70).trim() + "..."; 
+                    }
+
+                    const urlInput = document.getElementById('urlInput');
+                    urlInput.value = resultText;
+                    updateCharCount(urlInput);
+                    showToast("AI가 메시지를 작성했습니다!");
+                } else {
+                    showToast("AI 응답을 불러오지 못했습니다.", true);
+                }
+            } catch (error) {
+                console.error("AI Request Failed:", error);
+                showToast("AI 요청 중 오류가 발생했습니다.", true);
+            } finally {
+                // 로딩 상태 해제
+                btnText.classList.remove('hidden');
+                loader.classList.add('hidden');
+                aiBtn.disabled = false;
+                aiBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+
+
+        // QR 코드 생성
+        function generateQR() {
+            const input = document.getElementById('urlInput');
+            const url = input.value.trim();
+            const colorDark = document.getElementById('colorDark').value;
+            const colorLight = document.getElementById('colorLight').value;
+            const container = document.getElementById('qrContainer');
+            const canvas = document.getElementById('qr-canvas');
+
+            if (!url) {
+                showToast('QR 코드로 만들 내용을 입력해주세요!', true);
+                input.focus();
+                return;
+            }
+
+            // QR 컨테이너 표시
+            container.classList.remove('hidden');
+
+            const options = {
+                errorCorrectionLevel: 'M',
+                type: 'image/png',
+                quality: 0.92,
+                margin: 2,
+                scale: 8,
+                color: {
+                    dark: colorDark,
+                    light: colorLight
+                }
+            };
+
+            QRCode.toCanvas(canvas, url, options, function (error) {
+                if (error) {
+                    console.error("QR Generation Error:", error);
+                    if (error.toString().includes("too big")) {
+                        showToast('내용이 너무 길어 QR에 담을 수 없습니다.', true);
+                    } else {
+                        showToast('QR 생성 중 오류가 발생했습니다.', true);
+                    }
+                } else {
+                    showSuccess(url);
+                }
+            });
+        }
+
+        // QR 코드 생성 성공 시 메시지 및 스크롤 이동
+        function showSuccess(url) {
+            const container = document.getElementById('qrContainer');
+            // 50자 이상이면 잘라서 표시
+            const displayUrl = url.length > 50 ? url.substring(0, 50) + '...' : url;
+            document.getElementById('qrTextDisplay').textContent = displayUrl;
+            
+            showToast('QR 코드가 성공적으로 생성되었습니다.');
+            
+            // 생성된 QR로 스크롤 이동
+            setTimeout(() => {
+                container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 100);
+        }
+
+        // QR 코드 이미지 다운로드
+        function downloadQR() {
+            const canvas = document.getElementById('qr-canvas');
+            if (canvas && canvas.toDataURL) {
+                const imgUrl = canvas.toDataURL("image/png");
+                triggerDownload(imgUrl);
+            } else {
+                showToast('먼저 QR 코드를 생성해주세요.', true);
+            }
+        }
+
+        // 다운로드 실행 함수
+        function triggerDownload(url) {
+            const link = document.createElement('a');
+            link.download = `smart_qrcode_${Date.now()}.png`;
+            link.href = url;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
